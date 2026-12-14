@@ -1,0 +1,35 @@
+name: Render silent walkthrough
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/render-walkthrough.yml'
+      - 'scripts/record-walkthrough.mjs'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: debatearena-walkthrough
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install capture tools
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Record actual site interactions
+        run: node scripts/record-walkthrough.mjs
+      - name: Publish MP4 to the existing website
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- viddownload/debate-arena.mp4
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Publish silent 60-second Debate Arena walkthrough"
+          git pull --rebase origin main
+          git push origin HEAD:main
